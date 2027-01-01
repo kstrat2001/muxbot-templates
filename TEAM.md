@@ -12,14 +12,14 @@ A playbook turns this on with one header key, `team: /api/team`, the path of the
 
 Each bot is a darkmux role in the project: `.darkmux/roles/<id>.json` and `<id>.md`, in darkmux's role format. A project role names a built-in darkmux role it extends (`"extends": "advisor"`) and takes that role's permissions, tools and model binding from it. A project role that sets a permission key is refused by darkmux. So a project can change what a bot is told, never what it may do.
 
-darkmux reads the role files as they are in the commit you last approved, so an edit to a prompt reaches the running bots only after its Change card is approved (below). A role shows as `<project>/<id>` in darkmux's viewer and logs.
+The `.json` holds only `schema_version` (`"1.0"`), `id` (the file's name), `description` and `extends`; the `.md` is the prompt. darkmux reads the role from the work copy as it is now and records its commit and file hashes with each run. It runs a role only if that version was approved: as the project started, or saved through darkmux when you approved its Change card (below). A version a run changed is refused until then. A role shows as `<project>/<id>` in darkmux's viewer and logs.
 
 ## The loop
 
 While the project is started, Mux Bot keeps its preview running and, at each scheduled time:
 
 1. `POST /api/tick`. The project fetches what it needs and runs its rules, catching up on any hours it missed.
-2. Walks the steps that are due, in the order their `after` lists allow. For each step: `GET /api/brief/<step>`, then a darkmux run of the step's role with that message and the project's workspace, then `POST /api/answer/<step>` with what came back.
+2. Walks the steps that are due, in the order their `after` lists allow. For each step: `GET /api/brief/<step>`, then a darkmux run with `project_role` set to the step's bot, the project's `workspace` and that `message` (the role's model comes from the base role's binding), then `POST /api/answer/<step>` with what came back.
 3. `GET /api/dashboard` and redraws it.
 
 A step that fails or is slow never blocks the project's rules, and the next tick goes on. Mux Bot fetches and posts, not the bot, so a bot never needs network access. Every answer is sent back to the project as text; the project decides what, if anything, it does with it.
@@ -139,7 +139,7 @@ Settings and strategy edits made on the project's own pages are **pending** unti
 
 - `GET /api/pending` answers `{ "schema": 1, "change": null }` or a change: `{ "id", "title", "summary", "settings"?, "files"? }`. `settings` is `{ "before": {…}, "after": {…} }`, shown side by side. `files` is a list of `{ "path", "text" }`, each a role prompt, `.darkmux/roles/<id>.md`.
 - `POST /api/replay` with `{ "schema": 1, "change": "<id>" }` answers how the current and the new settings would have done on the same past prices: `{ "schema": 1, "from", "to", "current": { "change", "largest_fall", "trades" }, "proposed": { … } }`. Mux Bot puts both on the Change card.
-- On Approve, Mux Bot saves any `files` into the work copy through darkmux (a commit, with Undo), marks that commit as approved for the project's roles, then calls `POST /api/pending/<id>/apply`. On Cancel, `POST /api/pending/<id>/discard`.
+- On Approve, Mux Bot saves any `files` into the work copy through darkmux (`POST /client/workspaces/<name>/file`: a commit, with Undo, which also approves that version of a role), then calls `POST /api/pending/<id>/apply`. On Cancel, `POST /api/pending/<id>/discard`.
 
 A change to the project's code (a Coder run) is committed like any run and reaches the running team only after a Change card for it is approved, with the same replay.
 
