@@ -11,7 +11,7 @@
 import { readFile, stat } from 'node:fs/promises'
 import path from 'node:path'
 
-export const SCHEMA = 3
+export const SCHEMA = 4
 // The oldest schema a file here may still follow (Mux Bot reads it).
 export const OLDEST = 2
 
@@ -27,7 +27,7 @@ const ENTRY_KEYS = { id: true, repo: true, ref: true, title: true, icon: true, s
 // Retired playbook keys: the bot's look is the user's choice (SCHEMA.md).
 const RETIRED_PLAYBOOK_KEYS = ['animal', 'colors']
 const PLAYBOOK_KEYS = { schema: true, title: true, icon: true, pitch: true, crew: false,
-  page_file: false, pages: false, viewports: false, previews: false }
+  page_file: false, pages: false, viewports: false, previews: false, team: false }
 // darkmux's preview recipe (its client_preview reader): an unknown key is
 // refused there, and a template has no checkout for env_from_source.
 const RECIPE_VERSION = '1.0'
@@ -124,6 +124,10 @@ export function validatePlaybook(report, text, file = 'PLAYBOOK.md') {
   if ('previews' in header) {
     if (schema < 3) report.add(file, 'previews', 'arrived with schema 3')
     else previews.push(...viewportList(report, file, 'previews', header.previews))
+  }
+  if ('team' in header) {
+    if (schema < 4) report.add(file, 'team', 'arrived with schema 4')
+    else if (!/^\/[A-Za-z0-9_\-/]*$/.test(header.team) || header.team.split('/').includes('..')) report.add(file, 'team', 'must be a path on the project\'s server, such as /api/team')
   }
   for (const key of ['page_file', 'pages', 'viewports']) {
     if (key in header && !header[key]) report.add(file, key, 'empty')
