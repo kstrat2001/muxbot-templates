@@ -8,7 +8,7 @@
 //   node scripts/validate.mjs                 the registry and every template
 //   node scripts/validate.mjs --template DIR  one template checkout on disk
 
-import { readFile, stat } from 'node:fs/promises'
+import { readFile, readdir, stat } from 'node:fs/promises'
 import path from 'node:path'
 
 export const SCHEMA = 4
@@ -127,7 +127,7 @@ export function validatePlaybook(report, text, file = 'PLAYBOOK.md') {
   }
   if ('team' in header) {
     if (schema < 4) report.add(file, 'team', 'arrived with schema 4')
-    else if (!/^\/[A-Za-z0-9_\-/]*$/.test(header.team) || header.team.split('/').includes('..')) report.add(file, 'team', 'must be a path on the project\'s server, such as /api/team')
+    else if (!TEAM_PATH.test(header.team ?? '')) report.add(file, 'team', 'must be a path on the project\'s server, such as /api/team')
   }
   for (const key of ['page_file', 'pages', 'viewports']) {
     if (key in header && !header[key]) report.add(file, key, 'empty')
@@ -171,7 +171,7 @@ export function validatePlaybook(report, text, file = 'PLAYBOOK.md') {
     if (!name) report.add(file, `## ${s.heading}`, 'a skill needs a name')
     else if (!body(s)) report.add(file, `## Skill: ${name}`, 'empty')
   }
-  return { previews, choices }
+  return { previews, choices, team: 'team' in header }
 }
 
 function viewportList(report, file, keyPath, value) {
@@ -230,6 +230,37 @@ export async function checkPreviewImages(report, root, id, { previews, choices }
     } catch {
       report.add(rel, '(file)', `missing: the playbook of ${id} asks for this picture`)
     }
+  }
+}
+
+// ─── .darkmux/roles (TEAM.md) ────────────────────────────────────────────
+
+// One or more plain segments: never `//host`, `/` alone, an empty or `..` segment.
+const TEAM_PATH = /^\/(?:[A-Za-z0-9_-]+\/)*[A-Za-z0-9_-]+$/
+const ROLE_KEYS = { schema_version: false, id: true, description: false, extends: true }
+const ROLE_BASE = 'advisor'
+const ROLE_ID = /^[a-z0-9_-]+$/
+
+export function validateRole(report, text, file, id) {
+  let r
+  try { r = JSON.parse(text) } catch (e) { report.add(file, '(file)', `not valid JSON: ${e.message}`); return }
+  if (typeof r !== 'object' || r === null || Array.isArray(r)) { report.add(file, '(file)', 'must be a JSON object'); return }
+  checkKeys(report, file, '', r, ROLE_KEYS)
+  if (!ROLE_ID.test(id)) report.add(file, '(file)', 'a role id is lowercase letters, digits, - and _')
+  if ('id' in r && r.id !== id) report.add(file, 'id', `must be "${id}", the file's name`)
+  if ('schema_version' in r && r.schema_version !== '1.0') report.add(file, 'schema_version', 'must be "1.0"')
+  if ('extends' in r && r.extends !== ROLE_BASE) report.add(file, 'extends', `must be "${ROLE_BASE}": a team's bot has no tools and answers only from its message`)
+}
+
+export async function checkRoles(report, dir) {
+  const rolesDir = path.join(dir, '.darkmux/roles')
+  let names
+  try { names = await readdir(rolesDir) } catch { report.add('.darkmux/roles', '(folder)', 'a team needs its roles here'); return }
+  const ids = names.filter((n) => n.endsWith('.json')).map((n) => n.slice(0, -5))
+  if (ids.length === 0) report.add('.darkmux/roles', '(folder)', 'a team needs at least one role')
+  for (const id of ids) {
+    validateRole(report, await readFile(path.join(rolesDir, `${id}.json`), 'utf8'), `.darkmux/roles/${id}.json`, id)
+    if (!names.includes(`${id}.md`)) report.add(`.darkmux/roles/${id}.md`, '(file)', 'missing: the role\'s prompt')
   }
 }
 
@@ -293,7 +324,8 @@ async function main(argv) {
   const at = argv.indexOf('--template')
   if (at >= 0) {
     const dir = argv[at + 1]
-    validatePlaybook(report, await readFile(path.join(dir, 'PLAYBOOK.md'), 'utf8'))
+    const found = validatePlaybook(report, await readFile(path.join(dir, 'PLAYBOOK.md'), 'utf8'))
+    if (found?.team) await checkRoles(report, dir)
     validatePreview(report, await readFile(path.join(dir, '.darkmux/preview.json'), 'utf8'))
   } else {
     const root = path.join(path.dirname(new URL(import.meta.url).pathname), '..')
@@ -301,7 +333,7 @@ async function main(argv) {
     for (const entry of entries) {
       if (entry?.repo && /^[0-9a-f]{40}$/.test(entry.ref ?? '')) await validateTemplateAt(report, entry, root)
     }
-    if (report.ok) console.log(`templates.json: schema ${SCHEMA}, ${entries.length} template(s): ${entries.map((e) => `${e.id} (${e.repo}@${e.ref.slice(0, 7)})`).join(', ')}`)
+    if (report.ok) console.log(`templates.json: ${entries.length} template(s): ${entries.map((e) => `${e.id} (${e.repo}@${e.ref.slice(0, 7)})`).join(', ')}`)
   }
   if (!report.ok) {
     for (const p of report.problems) console.error(p)

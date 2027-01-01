@@ -2,7 +2,7 @@
 
 One versioned schema covers this repo's `templates.json` and each template's `PLAYBOOK.md`; each says which version it follows. This is **schema 4**. A template's `.darkmux/preview.json` is darkmux's own recipe, in darkmux's format (see below).
 
-**Schema 4** (from schema 3): a template can bring a **team**, bots that run on a schedule and a dashboard Mux Bot draws natively, with one optional header key, `team`. The team's API and its darkmux roles are in [TEAM.md](TEAM.md). Nothing else changed. Mux Bot still reads schema 2 and 3 templates.
+**Schema 4** (from schema 3): a template can bring a **team**, bots that run on a schedule and a dashboard Mux Bot draws natively, with one optional header key, `team`. The team's API and its darkmux roles are in [TEAM.md](TEAM.md). Nothing else changed, so templates.json still says `"schema": 2`. A schema 4 template needs a Mux Bot that reads schema 4; Mux Bot still reads schema 1, 2 and 3 templates.
 
 **Schema 3** (from schema 2): a question in PLAYBOOK.md can be a **choice** ("Pick a design."), answered by tapping one of its choices, and a template can have **preview pictures** (desktop and phone) for itself and for each choice. Both are optional. The pictures live in this repo under `previews/`, never in the template, since a template's files are copied into every new project. Nothing in templates.json changed, so a list may still say `"schema": 2`. Mux Bot still reads schema 1 and 2 templates.
 
