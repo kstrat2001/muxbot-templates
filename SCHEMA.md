@@ -1,6 +1,8 @@
 # Mux Bot template schema
 
-One versioned schema covers this repo's `templates.json` and each template's `PLAYBOOK.md`; each says which version it follows. This is **schema 3**. A template's `.darkmux/preview.json` is darkmux's own recipe, in darkmux's format (see below).
+One versioned schema covers this repo's `templates.json` and each template's `PLAYBOOK.md`; each says which version it follows. This is **schema 4**. A template's `.darkmux/preview.json` is darkmux's own recipe, in darkmux's format (see below).
+
+**Schema 4** (from schema 3): a template can bring a **team**, bots that run on a schedule and a dashboard Mux Bot draws natively, with one optional header key, `team`. The team's API and its darkmux roles are in [TEAM.md](TEAM.md). Nothing else changed, so templates.json still says `"schema": 2`. A schema 4 template needs a Mux Bot that reads schema 4; Mux Bot still reads schema 1, 2 and 3 templates.
 
 **Schema 3** (from schema 2): a question in PLAYBOOK.md can be a **choice** ("Pick a design."), answered by tapping one of its choices, and a template can have **preview pictures** (desktop and phone) for itself and for each choice. Both are optional. The pictures live in this repo under `previews/`, never in the template, since a template's files are copied into every new project. Nothing in templates.json changed, so a list may still say `"schema": 2`. Mux Bot still reads schema 1 and 2 templates.
 
@@ -34,7 +36,7 @@ One versioned schema covers this repo's `templates.json` and each template's `PL
 
 | Key | Required | What it is |
 |---|---|---|
-| `schema` | yes | `2` or `3` (the list itself is the same in both). |
+| `schema` | yes | `2`, `3` or `4` (the list itself is the same in all three). |
 | `templates` | yes | The list. |
 | `id` | yes | Stable, lowercase letters, digits and dashes. A bot made from the template remembers it. |
 | `repo` | yes | `owner/name` on GitHub. Public. |
@@ -92,7 +94,7 @@ Done when: ...
 
 | Header key | Required | What it is |
 |---|---|---|
-| `schema` | yes | `2` (`1` still reads, without the schema 2 keys). |
+| `schema` | yes | `2`, `3` or `4` (`1` still reads, without the schema 2 keys). |
 | `title` | yes | The use case's name. |
 | `icon` | yes | An SF Symbol name. |
 | `pitch` | yes | One sentence on what you get. |
@@ -101,6 +103,7 @@ Done when: ...
 | `pages` | no | Comma-separated paths worth previewing. Schema 2. |
 | `viewports` | no | Comma-separated widths worth checking: `desktop`, `tablet`, `phone`. Schema 2. |
 | `previews` | no | `desktop, phone` (either or both): this repo has the template's own pictures, `previews/<id>/desktop.jpg` and `phone.jpg`, shown on its card. Schema 3. |
+| `team` | no | The path of the project's team description on its own server, such as `/api/team`: the template runs its own bots on a schedule (see [TEAM.md](TEAM.md)). Schema 4. |
 
 Retired: `animal` and `colors`. A bot's look is the user's choice: Mux Bot gives each new bot a fresh look they can shuffle, so a template doesn't set one. The validator refuses them; Mux Bot still reads a playbook that has them and ignores them.
 
